@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <title>17 Pro Player · 横屏专用播放器</title>
+  <meta name="description" content="iPhone 17 Pro 横屏专用视频播放器 PWA：相册与文件、离线可用、锁定防误触、长按快放。">
+  <meta name="theme-color" content="#0b0b0e">
+  <meta name="color-scheme" content="dark">
+
+  <!-- PWA -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+
+  <!-- iOS 主屏幕独立 App -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="17 Pro 播放器">
+
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <!-- 竖屏引导层 -->
+  <div class="portrait-gate" id="portraitGate" hidden>
+    <div class="gate-card">
+      <img class="gate-icon" src="icons/icon-192.png" width="76" height="76" alt="">
+      <h1>旋转你的 iPhone</h1>
+      <p>17 Pro Player 是横屏专用播放器<br>把手机转横，或直接使用网页内横屏</p>
+      <button class="btn-primary" id="forceLandscapeBtn" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M21 3v5h-5"/></svg>
+        网页内横屏（画面旋转 90°）
+      </button>
+      <p class="gate-note">添加到主屏幕后从图标启动，系统会自动进入横屏</p>
+    </div>
+  </div>
+
+  <!-- 播放器舞台 -->
+  <div class="stage" id="stage">
+    <div class="viewer" id="viewer">
+      <video id="video" playsinline webkit-playsinline x5-playsinline preload="metadata"></video>
+
+      <!-- 空状态：选择来源 -->
+      <section class="empty-state" id="emptyState">
+        <img class="empty-logo" src="icons/icon-192.png" width="84" height="84" alt="">
+        <h1>17 Pro Player</h1>
+        <p class="empty-sub">横屏专用 · 相册 / 文件 / 离线可用</p>
+
+        <div class="source-actions">
+          <button class="source-btn" id="pickPhotoBtn" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5.5" width="16" height="13.5" rx="2.6" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="9.2" cy="10.8" r="1.7" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4.5 17l4.9-4.1 3.8 3 3-2.5 3.3 3.1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            从相册选择
+          </button>
+          <button class="source-btn" id="pickFileBtn" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.2a2 2 0 0 1 2-2h4.2l2 2.3h6.8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V7.2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+            从文件选择
+          </button>
+        </div>
+
+        <p class="empty-hint">iPhone 上两个入口都会打开系统选择器，可切换「照片图库 / 选取文件」<br>桌面端也支持把视频拖进来，或按 <kbd>Ctrl / ⌘</kbd> + <kbd>V</kbd> 粘贴</p>
+        <p class="pwa-tip">Safari「分享」→「添加到主屏幕」，即可安装为独立 App 并支持离线</p>
+      </section>
+
+      <!-- 播放失败 -->
+      <section class="error-state" id="errorState" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 7.5v5.5M12 16.4v.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <h2>无法播放这个视频</h2>
+        <p>文件格式不受支持或文件已损坏</p>
+        <button class="btn-ghost" id="retryBtn" type="button">重新选择视频</button>
+      </section>
+
+      <!-- 拖拽提示 -->
+      <div class="drag-overlay" id="dragOverlay" hidden>
+        <div class="drag-frame">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0L8 8m4-4l4 4M5 20h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>松手开始播放</span>
+        </div>
+      </div>
+
+      <!-- 手势层：点按唤出控制栏 / 长按快放 -->
+      <div class="tap-layer" id="tapLayer"></div>
+
+      <!-- 网页内横屏退出（仅强制横屏时显示） -->
+      <button class="rotate-exit" id="rotateExitBtn" type="button" aria-label="退出网页内横屏">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M21 3v5h-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+
+      <!-- 锁定状态：左上角 46px 半透明小锁 -->
+      <button class="lock-dot" id="lockDot" type="button" aria-label="长按 0.65 秒解锁">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2.6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8.2 10.5V7.6a3.8 3.8 0 0 1 7.6 0v2.9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </button>
+      <div class="lock-hint dynamic-island" id="lockHint">长按解锁</div>
+
+      <!-- 顶栏 -->
+      <header class="topbar" id="topbar">
+        <button class="icon-btn" id="lockBtn" type="button" aria-label="锁定播放器">
+          <svg class="icon-unlock" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2.6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8.2 10.5V7.6a3.8 3.8 0 0 1 7.4-1.1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        </button>
+        <div class="file-meta">
+          <span class="brand">17 Pro</span>
+          <span class="file-name" id="fileName">未选择视频</span>
+        </div>
+        <div class="topbar-actions">
+          <button class="icon-btn" id="installBtn" type="button" hidden aria-label="安装应用">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v10m0 0l-4-4m4 4l4-4M5 20h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <button class="icon-btn" id="pickBtn" type="button" aria-label="重新选择视频">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.2a2 2 0 0 1 2-2h4.2l2 2.3h6.8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V7.2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 9.5v5M9.5 12h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          </button>
+          <button class="icon-btn" id="settingsBtn" type="button" aria-label="设置">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h9.5M17.5 7.5H20M4 16.5h2.5M10.5 16.5H20M4 12h6.5M13.5 12H20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="15.5" cy="7.5" r="2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="8.5" cy="16.5" r="2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="11.5" cy="12" r="2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- 底部控制栏 -->
+      <footer class="controls" id="controls">
+        <div class="progress" id="progress" role="slider" tabindex="0"
+             aria-label="播放进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <div class="progress-rail">
+            <div class="progress-buffer" id="progressBuffer"></div>
+            <div class="progress-fill" id="progressFill"></div>
+          </div>
+          <div class="progress-thumb" id="progressThumb"></div>
+          <div class="seek-bubble" id="seekBubble" hidden><span id="seekBubbleText">→ 0:00</span></div>
+        </div>
+
+        <div class="control-row">
+          <div class="time-block" aria-live="off">
+            <span id="timeCurrent">0:00</span><span class="time-sep">/</span><span id="timeDuration">0:00</span>
+          </div>
+
+          <div class="transport">
+            <button class="seek-btn" id="rewindBtn" type="button" aria-label="后退 10 秒">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.6 8.2a8 8 0 1 0 1.7 8.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M4.6 4.2v4h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><text x="12.2" y="17.4" text-anchor="middle" font-size="8.6" font-weight="700" fill="currentColor" stroke="none">10</text></svg>
+            </button>
+            <button class="play-btn" id="playBtn" type="button" aria-label="播放 / 暂停">
+              <svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.4 5.5c0-.95 1.06-1.54 1.85-1.03l8.3 5.2c.73.46.73 1.5 0 1.96l-8.3 5.2c-.79.5-1.85-.08-1.85-1.03V5.5z"/></svg>
+              <svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5.5h3.4v13H7zM13.6 5.5H17v13h-3.4z"/></svg>
+            </button>
+            <button class="seek-btn" id="forwardBtn" type="button" aria-label="前进 10 秒">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.4 8.2a8 8 0 1 1-1.7 8.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M19.4 4.2v4h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><text x="11.8" y="17.4" text-anchor="middle" font-size="8.6" font-weight="700" fill="currentColor" stroke="none">10</text></svg>
+            </button>
+          </div>
+
+          <div class="side-actions">
+            <button class="rate-btn" id="rateBtn" type="button" aria-label="切换播放倍速"><span id="rateLabel">1×</span></button>
+            <button class="icon-btn" id="fullscreenBtn" type="button" aria-label="全屏">
+              <svg class="icon-expand" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 4.5h-5v5M14.5 4.5h5v5M9.5 19.5h-5v-5M14.5 19.5h5v-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <svg class="icon-contract" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 9.5h-5m5 0v-5M14.5 9.5h5m-5 0v-5M9.5 14.5h-5m5 0v5M14.5 14.5h5m-5 0v5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+          </div>
+        </div>
+      </footer>
+
+      <!-- 操作反馈 -->
+      <div class="hud dynamic-island" id="hud" hidden></div>
+
+      <!-- 长按快放指示 -->
+      <div class="hold-chip dynamic-island" id="holdChip" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.2 2.5L5.4 13.2h4.6l-1.2 8.3 7.8-10.7h-4.6l1.2-8.3z" fill="currentColor"/></svg>
+        <span id="holdChipText">1.5× 快放中</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 设置面板 -->
+  <div class="sheet-backdrop" id="sheetBackdrop" hidden></div>
+  <aside class="settings-sheet" id="settingsSheet" aria-label="播放器设置">
+    <div class="sheet-handle"></div>
+    <header class="sheet-header">
+      <h2>设置</h2>
+      <button class="icon-btn" id="settingsCloseBtn" type="button" aria-label="关闭设置">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </button>
+    </header>
+
+    <section class="sheet-section">
+      <h3>播放倍速</h3>
+      <div class="segmented" id="rateSegmented">
+        <button type="button" data-value="0.75">0.75×</button>
+        <button type="button" data-value="1">1×</button>
+        <button type="button" data-value="1.25">1.25×</button>
+        <button type="button" data-value="1.5">1.5×</button>
+      </div>
+      <p class="section-note">控制栏的倍速按钮也可循环切换，选择会自动保存</p>
+    </section>
+
+    <section class="sheet-section">
+      <h3>长按快放倍率</h3>
+      <div class="segmented" id="holdRateSegmented">
+        <button type="button" data-value="1.25">1.25×</button>
+        <button type="button" data-value="1.5">1.5×</button>
+        <button type="button" data-value="2">2×</button>
+        <button type="button" data-value="2.5">2.5×</button>
+      </div>
+      <p class="section-note">按住画面约 0.5 秒临时加速，松手自动恢复原倍速</p>
+    </section>
+
+    <section class="sheet-section sheet-tips">
+      <h3>手势与操作</h3>
+      <ul>
+        <li><b>点画面</b>　显示 / 隐藏控制栏</li>
+        <li><b>按住画面</b>　临时快放，松手恢复</li>
+        <li><b>按住进度条拖动</b>　实时预览并精确跳转</li>
+        <li><b>左上角锁键</b>　锁定防误触；锁定后点画面唤出小锁，长按解锁</li>
+        <li><b>−10 / +10</b>　按住可连续快退 / 快进</li>
+      </ul>
+    </section>
+
+    <footer class="sheet-footer">
+      <button class="btn-ghost" id="resetSettingsBtn" type="button">恢复默认设置</button>
+    </footer>
+  </aside>
+
+  <input type="file" id="fileInput" accept="video/*" hidden>
+  <script src="js/app.js" defer></script>
+</body>
+</html>

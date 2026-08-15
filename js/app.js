@@ -200,7 +200,6 @@
 
   fileInput.addEventListener('change', () => loadFile(fileInput.files[0]));
   pickBtn.addEventListener('click', openPicker);
-  $('#pickPhotoBtn').addEventListener('click', openPicker);
   $('#pickFileBtn').addEventListener('click', openPicker);
   retryBtn.addEventListener('click', openPicker);
 

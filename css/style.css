@@ -393,22 +393,11 @@ body.locked .controls {
   margin-top: 2px;
 }
 
-.time-block {
-  flex: 0 0 auto;
-  min-width: 108px;
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-  color: var(--text-2);
-  letter-spacing: 0.01em;
-}
-
-.time-sep { margin: 0 5px; color: var(--text-3); }
-
 .transport {
-  flex: 1;
+  flex: 1 1 auto;
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 18px;
 }
 
@@ -494,8 +483,27 @@ body.is-playing .play-btn .icon-pause { display: block; }
 
 /* ============================ 进度条 ============================ */
 
+/* 进度行：当前时间在进度条左端，总时长在右端 */
+.progress-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.time-current,
+.time-duration {
+  flex: 0 0 auto;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+}
+
+.time-current { color: var(--text); }
+.time-duration { color: var(--text-2); }
+
 .progress {
   position: relative;
+  flex: 1 1 auto;
   height: 30px;
   margin: 0 2px;
   touch-action: none;
@@ -1009,7 +1017,7 @@ body.is-fullscreen #fullscreenBtn .icon-contract { display: block; }
   .seek-btn { width: 42px; height: 42px; }
   .seek-btn svg { width: 22px; height: 22px; }
   .transport { gap: 12px; }
-  .time-block, .side-actions { min-width: 88px; }
+  .side-actions { min-width: 88px; }
   .empty-logo { width: 60px; height: 60px; border-radius: 15px; margin-bottom: 12px; }
   .empty-state h1 { font-size: 22px; }
   .empty-sub { margin-bottom: 16px; font-size: 13px; }
